@@ -81,6 +81,39 @@ func TestLoadSendsTheFourArgumentLoadfile(t *testing.T) {
 	}
 }
 
+// TestEveryLoadKeepsTheWindowOpen checks force-window is set again before each
+// load, item, movie and Stand By card alike. mpv drops it after one failed
+// attempt to open its window, and a song played without it leaves the Linux
+// console on the television.
+func TestEveryLoadKeepsTheWindowOpen(t *testing.T) {
+	launcher := &fakeLauncher{t: t}
+	sup := startSupervisor(t, launcher, testTimings())
+
+	if err := sup.Load("/lib/song.flac", 0); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if err := sup.LoadMovie("/movies/a.mkv", 0, MovieOptions{}); err != nil {
+		t.Fatalf("load movie: %v", err)
+	}
+
+	cmds := launcher.Current().Commands()
+	var sequence []string
+	for _, cmd := range cmds {
+		switch name, _ := cmd[0].(string); name {
+		case "loadfile":
+			sequence = append(sequence, "loadfile")
+		case "set_property":
+			if commandStrings(cmd) == `["set_property","force-window",true]` {
+				sequence = append(sequence, "force-window")
+			}
+		}
+	}
+	want := "force-window loadfile force-window loadfile"
+	if got := strings.Join(sequence, " "); got != want {
+		t.Errorf("mpv saw %q, want %q; all commands %v", got, want, cmds)
+	}
+}
+
 // TestLoadMovieChoosesTracks checks a movie's tracks and deinterlacing go to
 // mpv with the load, for that file alone.
 func TestLoadMovieChoosesTracks(t *testing.T) {

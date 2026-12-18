@@ -530,6 +530,14 @@ func (s *Supervisor) loadFile(path string, args ...any) error {
 	ctx, cancel := context.WithTimeout(context.Background(), s.timings.Command)
 	defer cancel()
 
+	// mpv clears force-window for good the first time it cannot open its
+	// window, as when the television is off, and from then on a song or an
+	// idle moment closes the screen and the Linux console shows through. Set
+	// again before every load, it is back in force for whatever loads next.
+	if _, err := conn.Command(ctx, "set_property", "force-window", true); err != nil {
+		s.log.Warn("could not keep mpv's window open", "path", path, "error", err)
+	}
+
 	data, err := conn.Command(ctx, args...)
 	if err != nil {
 		return err
